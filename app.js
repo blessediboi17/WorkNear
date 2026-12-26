@@ -17,7 +17,7 @@ const home = location.origin + "/";
 // Sliding wall: shows wall1.jpg to wall6.jpg, or a plain colour if a photo is missing
 const colors = ["#e0338a", "#0f9d76", "#2872d9", "#7a3ff2", "#d96a10", "#a2602c"];
 $("wall").innerHTML = [0, 1, 2].map(c => {
-  const tiles = [0, 1, 2, 3].map(k => {
+  const tiles = [0, 1, 2, 3, 4, 5, 6, 7].map(k => {
     const n = (c * 2 + k) % 6;
     return `<p style="--c:${colors[n]};background-image:url(wall${n + 1}.jpg)"></p>`;
   }).join("");
