@@ -55,7 +55,7 @@ function show(view) {
     if (error) return say(error.message);
     if (forgot) return say("If that email has an account, a reset link is on its way.");
     if (signup && !data.session) return say("Check your email to confirm your account.");
-    if (reset) welcome(data.user);
+    if (reset) startApp(data.user);
   };
   if ($("google")) $("google").onclick = async () => {
     const { error } = await db.auth.signInWithOAuth({ provider: "google", options: { redirectTo: home } });
@@ -63,18 +63,12 @@ function show(view) {
   };
 }
 
-function welcome(user) {
-  $("box").innerHTML = `<h2>You’re in</h2><p id="who"></p><p>Worker search and bookings come next.</p><button id="out">Log out</button>`;
-  $("who").textContent = user.user_metadata.full_name || user.email;
-  $("out").onclick = () => db.auth.signOut();
-}
-
 document.addEventListener("click", e => { const v = e.target.dataset.view; if (v) show(v); });
 db.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY" || (recovering && event === "INITIAL_SESSION" && session)) show("reset");
-  else if (event === "SIGNED_OUT") show("login");
-  else if (event === "INITIAL_SESSION") session && !recovering ? welcome(session.user) : show("login");
-  else if (event === "SIGNED_IN" && !recovering) welcome(session.user);
+  else if (event === "SIGNED_OUT") { leaveApp(); show("login"); }
+  else if (event === "INITIAL_SESSION") session && !recovering ? setTimeout(() => startApp(session.user)) : show("login");
+  else if (event === "SIGNED_IN" && !recovering) setTimeout(() => startApp(session.user));
 });
 
 // Splash, install pop-up and service worker
