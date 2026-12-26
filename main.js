@@ -3,10 +3,10 @@ let me = null, workers = [], tab = "Home", find = "", county = "";
 const el = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${d}"/></svg>`;
-const ICONS = { Home: "M3 11l9-8 9 8M5 10v10h14V10", Search: "M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5", Me: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-8 15-8 16 0" };
+const ICONS = { Home: "M3 11l9-8 9 8M5 10v10h14V10", Search: "M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5", Bookings: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5", Me: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-8 15-8 16 0" };
 const seal = '<svg class="seal" viewBox="0 0 24 24" role="img" aria-label="Verified"><circle cx="12" cy="12" r="11" fill="#1677e8"/><path fill="none" stroke="#fff" stroke-width="2.6" d="M7 12.5l3.2 3 6.3-6.5"/></svg>';
 const photoUrl = path => db.storage.from("work").getPublicUrl(path).data.publicUrl;
-const head = w => `<b>${esc(w.full_name || "Worker")}</b> ${w.verified ? seal : ""}<small>${esc(w.trade)} in ${esc(w.community)}, ${esc(w.county)}. ${w.rating ? "★ " + w.rating : "No reviews yet"}, ${w.jobs} jobs</small>`;
+const head = w => `<b>${esc(w.full_name || "Worker")}</b> ${w.verified ? seal : ""}${w.founder ? ' <span class="tag">Founder</span>' : ""}<small>${esc(w.trade)} in ${esc(w.community)}, ${esc(w.county)}. ${w.rating ? "★ " + w.rating : "No reviews yet"}, ${w.jobs} jobs</small>`;
 const pics = list => `<div class="photos">${list.map(p => `<img src="${esc(photoUrl(p.path))}" alt="Work sample" loading="lazy" draggable="false">`).join("")}</div>`;
 const card = w => `<div class="card">${head(w)}${pics(w.photos.slice(0, 2))}<button class="go" data-worker="${w.id}">View profile</button></div>`;
 
@@ -16,15 +16,17 @@ async function startApp(user) {
   document.body.classList.add("app");
   el("nav").hidden = false;
   el("box").innerHTML = "<p>Loading…</p>";
+  if ((await db.rpc("is_admin")).data) ICONS.Admin = "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z";
   await load(); render();
 }
 function leaveApp() {
   me = null;
+  delete ICONS.Admin;
   document.body.classList.remove("app");
   el("nav").hidden = el("full").hidden = true;
 }
 async function load() {
-  const [a, b] = await Promise.all([db.from("worker_list").select("*"), db.from("work_photos").select("worker_id,path").order("id", { ascending: false })]);
+  const [a, b] = await Promise.all([db.from("worker_list").select("*"), db.from("work_photos").select("id,worker_id,path").order("id", { ascending: false })]);
   if (a.error || b.error) return alert((a.error || b.error).message);
   workers = a.data.map(w => ({ ...w, photos: b.data.filter(p => p.worker_id === w.id) }));
 }
@@ -44,12 +46,15 @@ function render() {
     el("find").oninput = el("county").oninput = () => { find = el("find").value.toLowerCase(); county = el("county").value; el("list").innerHTML = results(); };
   }
   if (tab === "Me") account();
+  if (tab === "Bookings") bookings();
+  if (tab === "Admin") admin();
   scrollTo(0, 0);
 }
 function profile(id) {
   const w = workers.find(x => x.id === id);
   const phone = (w.whatsapp || "").replace(/\D/g, "").replace(/^0/, "231");
-  el("box").innerHTML = `<button data-tab="${tab}">Back</button><div class="card">${head(w)}<p>${esc(w.bio)}</p>${w.price_from ? `<small>Prices from ${esc(w.price_from)} LRD</small>` : ""}${pics(w.photos)}${phone ? `<a class="go" href="https://wa.me/${phone}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}</div>`;
+  el("box").innerHTML = `<button data-tab="${tab}">Back</button><div class="card">${head(w)}<p>${esc(w.bio)}</p>${w.price_from ? `<small>Prices from ${esc(w.price_from)} LRD</small>` : ""}${pics(w.photos)}${phone ? `<a class="go" href="https://wa.me/${phone}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}</div><div id="extra"></div>`;
+  extras(w);
   scrollTo(0, 0);
 }
 async function account() {
@@ -75,7 +80,7 @@ async function account() {
   };
   if (!w) return;
   const mine = workers.find(x => x.id === me.id)?.photos || [];
-  el("mine").innerHTML = pics(mine);
+  el("mine").innerHTML = mine.map(p => `${pics([p])}<button data-act="unphoto" data-id="${p.id}" data-path="${esc(p.path)}">Remove this photo</button>`).join("");
   el("photo").onchange = async () => {
     const file = el("photo").files[0];
     if (!file) return;
