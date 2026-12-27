@@ -1,0 +1,10 @@
+{
+  "redirects": [
+    {
+      "source": "/((?!blocked\\.html|icon-).*)",
+      "missing": [{ "type": "header", "key": "x-vercel-ip-country", "value": "LR" }],
+      "destination": "/blocked.html",
+      "permanent": false
+    }
+  ]
+}
