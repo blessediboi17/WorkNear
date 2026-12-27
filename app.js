@@ -38,7 +38,7 @@ function show(view) {
     ${forgot ? "" : field("pass", "password", "Password (8+ characters)", login ? "current-password" : "new-password")}
     ${login ? '<label><input type="checkbox" id="keep" checked>Remember me</label>' : ""}
     <button class="go">${{ login: "Log in", signup: "Create account", forgot: "Send reset link", reset: "Save password" }[view]}</button></form>
-    ${login || signup ? '<button id="google">Continue with Google</button>' : ""}
+    ${login || signup ? '<button id="google"><img class="g" src="google.png" alt="" onerror="this.remove()">Continue with Google</button>' : ""}
     ${login ? link("forgot", "Forgot password?") + link("signup", "Create an account") : link("login", "Back to log in")}
     <p id="msg" role="status"></p>`;
   $("f").onsubmit = async e => {
