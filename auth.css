@@ -1,0 +1,16 @@
+.logo{display:block;width:64px;margin:0 auto}
+#box h2{text-align:center;margin:10px 0}
+.tabs{display:flex;gap:6px;background:#f4f2ff;border-radius:14px;padding:4px}
+.tabs button{margin:0}
+.tabs .on{background:#5b2be0;color:#fff}
+.field{position:relative}
+.field>svg{position:absolute;left:12px;top:50%;width:20px;height:20px;margin-top:-10px;color:#5b2be0}
+.field input{padding-left:42px}
+.field input:focus{outline:none;border-color:#5b2be0}
+#peek{position:absolute;right:4px;top:50%;width:40px;margin:-18px 0 0;padding:6px;background:none}
+#peek svg{width:22px;height:22px}
+.agree{display:flex;gap:4px;font-size:13px;margin:8px 0}
+.agree input{flex:none}
+.link{background:none;color:#5b2be0}
+.safe{text-align:center;font-size:12px;color:#625d85}
+.safe svg{width:14px;height:14px;vertical-align:-2px}
