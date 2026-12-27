@@ -6,7 +6,8 @@ const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ICONS = { Home: "M3 11l9-8 9 8M5 10v10h14V10", Search: "M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5", Bookings: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5", Me: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-8 15-8 16 0" };
 const seal = '<svg class="seal" viewBox="0 0 24 24" role="img" aria-label="Verified"><circle cx="12" cy="12" r="11" fill="#1677e8"/><path fill="none" stroke="#fff" stroke-width="2.6" d="M7 12.5l3.2 3 6.3-6.5"/></svg>';
 const photoUrl = path => db.storage.from("work").getPublicUrl(path).data.publicUrl;
-const head = w => `<b>${esc(w.full_name || "Worker")}</b> ${w.verified ? seal : ""}${w.founder ? ' <span class="tag">Founder</span>' : ""}<small>${esc(w.trade)} in ${esc(w.community)}, ${esc(w.county)}. ${w.rating ? "★ " + w.rating : "No reviews yet"}, ${w.jobs} jobs</small>`;
+const face = w => w.avatar ? `<img class="av" src="${esc(photoUrl(w.avatar))}" alt="">` : `<span class="av">${esc((w.full_name || "?")[0])}</span>`;
+const head = w => `${face(w)}<b>${esc(w.full_name || "Worker")}</b> ${w.verified ? seal : ""}${w.founder ? ' <span class="tag">Founder</span>' : ""}<small>${esc(w.trade)} in ${esc(w.community)}, ${esc(w.county)}. ${w.rating ? "★ " + w.rating : "No reviews yet"}, ${w.jobs} jobs</small>`;
 const pics = list => `<div class="photos">${list.map(p => `<img src="${esc(photoUrl(p.path))}" alt="Work sample" loading="lazy" draggable="false">`).join("")}</div>`;
 const card = w => `<div class="card">${head(w)}${pics(w.photos.slice(0, 2))}<button class="go" data-worker="${w.id}">View profile</button></div>`;
 
@@ -59,16 +60,19 @@ function profile(id) {
 }
 async function account() {
   const { data: w, error } = await db.from("workers").select("*").eq("id", me.id).maybeSingle();
+  const { data: prof, error: pe } = await db.from("profiles").select("full_name,avatar").eq("id", me.id).single();
   if (tab !== "Me") return;
+  if (pe) return alert(pe.message);
   if (error) return alert(error.message);
   const input = (id, label, value, type = "text", need = "") => `<input id="${id}" type="${type}" placeholder="${label}" aria-label="${label}" value="${esc(value)}" ${need}>`;
-  el("box").innerHTML = `<h2>My business profile</h2><form id="biz">${input("trade", "Job, e.g. Tailor", w?.trade, "text", "required")}
+  el("box").innerHTML = `<h2>My account</h2><form id="acct" class="card">${face(prof)}<label>Profile picture<input id="avatar" type="file" accept="image/*"></label>${input("myname", "Your name", prof.full_name, "text", "required maxlength=60")}<button class="go">Save account</button></form><h2>My business profile</h2><form id="biz">${input("trade", "Job, e.g. Tailor", w?.trade, "text", "required")}
     <select id="cty">${COUNTIES.map(c => `<option ${c === (w?.county || "Montserrado") ? "selected" : ""}>${c}</option>`).join("")}</select>
     ${input("community", "Community", w?.community, "text", "required")}<textarea id="bio" placeholder="About your work">${esc(w?.bio)}</textarea>
     ${input("price", "Starting price in LRD (optional)", w?.price_from, "number", 'min="0"')}${input("wa", "WhatsApp number (shown to everyone)", w?.whatsapp, "tel")}
     <button class="go">Save profile</button></form>
     ${w ? '<label>Add a work photo (up to 8)<input id="photo" type="file" accept="image/*"></label><div id="mine"></div>' : ""}
     <div class="card"><b>Support WorkNear</b><small>Orange Money: 076 086 32 84, Blessed F. Iboi. Donations don’t buy a badge or ranking.</small></div><button id="logout">Log out</button>`;
+  el("acct").onsubmit = e => { e.preventDefault(); saveAccount(prof.avatar); };
   el("logout").onclick = () => db.auth.signOut();
   el("biz").onsubmit = async e => {
     e.preventDefault();
@@ -86,7 +90,7 @@ async function account() {
     if (!file) return;
     if (mine.length >= 8) return alert("You already have 8 photos.");
     try {
-      const blob = await shrink(file, me.user_metadata.full_name || "WorkNear");
+      const blob = await shrink(file, prof.full_name || "WorkNear");
       const path = `${me.id}/${Date.now()}.jpg`;
       let res = await db.storage.from("work").upload(path, blob, { contentType: "image/jpeg" });
       if (!res.error) res = await db.from("work_photos").insert({ worker_id: me.id, path });
@@ -94,6 +98,25 @@ async function account() {
       await load(); account();
     } catch (err) { alert(err.message); }
   };
+}
+async function saveAccount(old) {
+  try {
+    const row = { full_name: el("myname").value.trim() }, file = el("avatar").files[0];
+    if (file) {
+      const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
+      const c = document.createElement("canvas");
+      c.width = c.height = 400;
+      c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 400, 400);
+      const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.8));
+      row.avatar = `${me.id}/avatar-${Date.now()}.jpg`;
+      const up = await db.storage.from("work").upload(row.avatar, blob, { contentType: "image/jpeg" });
+      if (up.error) throw up.error;
+    }
+    const { error } = await db.from("profiles").update(row).eq("id", me.id);
+    if (error) throw error;
+    if (row.avatar && old) await db.storage.from("work").remove([old]);
+    alert("Account saved"); await load(); account();
+  } catch (err) { alert(err.message); }
 }
 // Smaller copy with the worker's name written into the picture
 async function shrink(file, name) {
