@@ -7,7 +7,7 @@ const ICONS = { Home: "M3 11l9-8 9 8M5 10v10h14V10", Search: "M11 4a7 7 0 100 14
 const seal = '<svg class="seal" viewBox="0 0 24 24" role="img" aria-label="Verified"><circle cx="12" cy="12" r="11" fill="#1677e8"/><path fill="none" stroke="#fff" stroke-width="2.6" d="M7 12.5l3.2 3 6.3-6.5"/></svg>';
 const photoUrl = path => db.storage.from("work").getPublicUrl(path).data.publicUrl;
 const face = w => w.avatar ? `<img class="av" src="${esc(photoUrl(w.avatar))}" alt="">` : `<span class="av">${esc((w.full_name || "?")[0])}</span>`;
-const head = w => `${face(w)}<b>${esc(w.full_name || "Worker")}</b> ${w.verified ? seal : ""}${w.founder ? ' <span class="tag">Founder</span>' : ""}<small>${esc(w.trade)} in ${esc(w.community)}, ${esc(w.county)}. ${w.rating ? "★ " + w.rating : "No reviews yet"}, ${w.jobs} jobs</small>`;
+const head = w => `${face(w)}<b>${esc(w.full_name || "Worker")}</b> ${w.verified ? seal : ""}${w.founder ? ' <img class="fl" src="icon-192.png" alt="WorkNear founder" title="WorkNear founder">' : ""}<small>${esc(w.trade)} in ${esc(w.community)}, ${esc(w.county)}. ${w.rating ? "★ " + w.rating : "No reviews yet"}, ${w.jobs} jobs${away(w)}</small>`;
 const pics = list => `<div class="photos">${list.map(p => `<img src="${esc(photoUrl(p.path))}" alt="Work sample" loading="lazy" draggable="false">`).join("")}</div>`;
 const card = w => `<div class="card">${head(w)}${pics(w.photos.slice(0, 2))}<button class="go" data-worker="${w.id}">View profile</button></div>`;
 
@@ -18,7 +18,8 @@ async function startApp(user) {
   el("nav").hidden = false;
   el("box").innerHTML = "<p>Loading…</p>";
   if ((await db.rpc("is_admin")).data) ICONS.Admin = "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z";
-  await load(); render();
+  db.rpc("touch").then();
+  await load(); render(); openShared();
 }
 function leaveApp() {
   me = null;
@@ -33,7 +34,7 @@ async function load() {
 }
 function results() {
   const found = workers.filter(w => (!county || w.county === county) && `${w.full_name} ${w.trade} ${w.community}`.toLowerCase().includes(find));
-  return found.map(card).join("") || "<p>No workers match yet.</p>";
+  return applyFilters(found).map(card).join("") || "<p>No workers match yet.</p>";
 }
 function render() {
   el("nav").innerHTML = Object.keys(ICONS).map(t => `<button class="${t === tab ? "on" : ""}" data-tab="${t}">${svg(ICONS[t])}${t}</button>`).join("");
@@ -44,6 +45,7 @@ function render() {
   if (tab === "Search") {
     el("box").innerHTML = `<h2>Find a worker</h2><input id="find" placeholder="Job, name or community"><select id="county"><option value="">All counties</option>${COUNTIES.map(c => `<option>${c}</option>`).join("")}</select><div id="list">${results()}</div>`;
     el("find").value = find; el("county").value = county;
+    filtersUI();
     el("find").oninput = el("county").oninput = () => { find = el("find").value.toLowerCase(); county = el("county").value; el("list").innerHTML = results(); };
   }
   if (tab === "Me") account();
@@ -54,7 +56,7 @@ function render() {
 function profile(id) {
   const w = workers.find(x => x.id === id);
   const phone = (w.whatsapp || "").replace(/\D/g, "").replace(/^0/, "231");
-  el("box").innerHTML = `<button data-tab="${tab}">Back</button><div class="card">${head(w)}<p>${esc(w.bio)}</p>${w.price_from ? `<small>Prices from ${esc(w.price_from)} LRD</small>` : ""}${pics(w.photos)}${phone ? `<a class="go" href="https://wa.me/${phone}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}</div><div id="extra"></div>`;
+  el("box").innerHTML = `<button data-tab="${tab}">Back</button><div class="card">${head(w)}<p>${esc(w.bio)}</p>${w.price_from ? `<small>Prices from ${esc(w.price_from)} LRD</small>` : ""}${pics(w.photos)}${phone ? `<a class="go" href="https://wa.me/${phone}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}<button data-x="share" data-id="${w.id}">Share profile</button></div><div id="extra"></div>`;
   extras(w);
   scrollTo(0, 0);
 }
@@ -71,7 +73,7 @@ async function account() {
     ${input("price", "Starting price in LRD (optional)", w?.price_from, "number", 'min="0"')}${input("wa", "WhatsApp number (shown to everyone)", w?.whatsapp, "tel")}
     <button class="go">Save profile</button></form>
     ${w ? '<label>Add a work photo (up to 8)<input id="photo" type="file" accept="image/*"></label><div id="mine"></div>' : ""}
-    <div class="card"><b>Support WorkNear</b><small>Orange Money: 076 086 32 84, Blessed F. Iboi. Donations don’t buy a badge or ranking.</small></div><button id="logout">Log out</button>`;
+    <div class="card"><b>Support WorkNear</b><small>Orange Money: 076 086 32 84, Blessed F. Iboi. Donations don’t buy a badge or ranking.</small></div>${w ? `<div class="card"><b>Work location</b><small>Tap while you are at your workplace. Only an approximate point is saved.</small><button data-x="setloc">Save my work location</button><button data-x="clearloc">Remove location</button></div><button data-x="share" data-id="${me.id}">Share my profile</button>` : ""}<button id="logout">Log out</button>`;
   el("acct").onsubmit = e => { e.preventDefault(); saveAccount(prof.avatar); };
   el("logout").onclick = () => db.auth.signOut();
   el("biz").onsubmit = async e => {
