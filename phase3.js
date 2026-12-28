@@ -43,8 +43,10 @@ async function admin() {
   if (!done(w.error || r.error)) return;
   const who = await names(w.data.map(x => x.id));
   if (tab !== "Admin") return;
+  const { data: n } = await db.rpc("admin_stats");
+  if (tab !== "Admin") return;
   const stats = Object.fromEntries(workers.map(x => [x.id, x]));
-  el("box").innerHTML = `<h2>Admin</h2><p>${w.data.length} workers, ${r.data.length} open reports</p><h3>Reports</h3>`
+  el("box").innerHTML = `<h2>Admin</h2><div class="stats">${[[n?.users, "Users"], [n?.today, "Active, 24 hours"], [n?.week, "Active, 7 days"], [w.data.length, "Workers"], [r.data.length, "Open reports"]].map(s => `<div><b>${s[0] ?? "?"}</b>${s[1]}</div>`).join("")}</div><h3>Reports</h3>`
     + (r.data.map(x => `<div class="card"><b>${esc(who[x.worker_id])}</b><p>${esc(x.reason)}</p>${act("dismiss", x.id, "Dismiss")}</div>`).join("") || "<p>No reports.</p>")
     + "<h3>Workers</h3>" + w.data.map(x => `<div class="card"><b>${esc(who[x.id])}</b><small>${esc(x.trade)}, ${stats[x.id]?.jobs ?? 0} jobs, rating ${stats[x.id]?.rating ?? "none"}${x.suspended ? ", SUSPENDED" : ""}</small>
       <button data-act="set" data-id="${x.id}" data-v="${!x.verified}" data-s="${x.suspended}">${x.verified ? "Remove badge" : "Give blue badge"}</button>
