@@ -1,5 +1,6 @@
+const bios = {};
 const act = (name, id, label) => `<button data-act="${name}" data-id="${id}">${label}</button>`;
-const names = async ids => Object.fromEntries(((await db.from("profiles").select("id,full_name").in("id", ids)).data || []).map(p => [p.id, p.full_name]));
+const names = async ids => Object.fromEntries(((await db.from("profiles").select("id,full_name,bio").in("id", ids)).data || []).map(p => { if (p.bio) bios[p.id] = p.bio; return [p.id, p.full_name]; }));
 const done = error => { if (error) alert(error.message); return !error; };
 
 // Booking form, reviews and report button on a worker's profile
@@ -33,7 +34,7 @@ async function bookings() {
     if (mine && x.status === "pending") actions = act("accepted", x.id, "Accept") + act("declined", x.id, "Decline");
     if (mine && x.status === "accepted") actions = act("completed", x.id, "Mark job completed");
     if (!mine && x.status === "completed" && !rated.has(x.id)) actions = `<select id="s${x.id}" aria-label="Stars"><option value="">Choose stars</option>${[5,4,3,2,1].map(n => `<option>${n}</option>`).join("")}</select><input id="c${x.id}" maxlength="300" placeholder="Your review">${act("review", x.id, "Send review")}`;
-    return `<div class="card"><b>${mine ? "From " + esc(who[x.client_id]) : "With " + esc(who[x.worker_id])}</b><small>${esc(x.visit_date)}, ${x.status}</small><p>${esc(x.details)}</p>${actions}</div>`;
+    return `<div class="card"><b>${mine ? "From " + esc(who[x.client_id]) : "With " + esc(who[x.worker_id])}</b><small>${esc(x.visit_date)}, ${x.status}</small>${mine && bios[x.client_id] ? `<small>About them: ${esc(bios[x.client_id])}</small>` : ""}<p>${esc(x.details)}</p>${actions}</div>`;
   }).join("") || "<p>No bookings yet.</p>");
 }
 
@@ -51,6 +52,7 @@ async function admin() {
     + "<h3>Workers</h3>" + w.data.map(x => `<div class="card"><b>${esc(who[x.id])}</b><small>${esc(x.trade)}, ${stats[x.id]?.jobs ?? 0} jobs, rating ${stats[x.id]?.rating ?? "none"}${x.suspended ? ", SUSPENDED" : ""}</small>
       <button data-act="set" data-id="${x.id}" data-v="${!x.verified}" data-s="${x.suspended}">${x.verified ? "Remove badge" : "Give blue badge"}</button>
       <button data-act="set" data-id="${x.id}" data-v="${x.suspended ? x.verified : false}" data-s="${!x.suspended}">${x.suspended ? "Restore" : "Suspend"}</button></div>`).join("");
+  adminExtras();
 }
 
 document.addEventListener("click", async e => {
