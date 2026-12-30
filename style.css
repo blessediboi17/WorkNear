@@ -42,3 +42,5 @@ a.go{display:block;text-align:center;padding:12px;border-radius:12px;color:#1b14
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .stats div{background:#5b2be0;color:#fff;border-radius:14px;padding:12px}
 .stats b{display:block;font-size:26px}
+#fb{position:fixed;inset:0;z-index:2;background:#100c28cc;display:flex;align-items:center;padding:16px}
+#fb form{width:100%;max-width:420px;margin:auto}
