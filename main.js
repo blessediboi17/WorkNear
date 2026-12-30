@@ -19,7 +19,7 @@ async function startApp(user) {
   el("box").innerHTML = "<p>Loading…</p>";
   if ((await db.rpc("is_admin")).data) ICONS.Admin = "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z";
   db.rpc("touch").then();
-  await load(); render(); openShared();
+  await load(); render(); openShared(); askLater();
 }
 function leaveApp() {
   me = null;
@@ -62,18 +62,18 @@ function profile(id) {
 }
 async function account() {
   const { data: w, error } = await db.from("workers").select("*").eq("id", me.id).maybeSingle();
-  const { data: prof, error: pe } = await db.from("profiles").select("full_name,avatar").eq("id", me.id).single();
+  const { data: prof, error: pe } = await db.from("profiles").select("full_name,avatar,bio").eq("id", me.id).single();
   if (tab !== "Me") return;
   if (pe) return alert(pe.message);
   if (error) return alert(error.message);
   const input = (id, label, value, type = "text", need = "") => `<input id="${id}" type="${type}" placeholder="${label}" aria-label="${label}" value="${esc(value)}" ${need}>`;
-  el("box").innerHTML = `<h2>My account</h2><form id="acct" class="card">${face(prof)}<label>Profile picture<input id="avatar" type="file" accept="image/*"></label>${input("myname", "Your name", prof.full_name, "text", "required maxlength=60")}<button class="go">Save account</button></form><h2>My business profile</h2><form id="biz">${input("trade", "Job, e.g. Tailor", w?.trade, "text", "required")}
+  el("box").innerHTML = `<h2>My account</h2><form id="acct" class="card">${face(prof)}<label>Profile picture<input id="avatar" type="file" accept="image/*"></label>${input("myname", "Your name", prof.full_name, "text", "required maxlength=60")}<textarea id="mybio" maxlength="200" placeholder="A short bio about you">${esc(prof.bio)}</textarea><button class="go">Save account</button></form><h2>My business profile</h2><form id="biz">${input("trade", "Job, e.g. Tailor", w?.trade, "text", "required")}
     <select id="cty">${COUNTIES.map(c => `<option ${c === (w?.county || "Montserrado") ? "selected" : ""}>${c}</option>`).join("")}</select>
     ${input("community", "Community", w?.community, "text", "required")}<textarea id="bio" placeholder="About your work">${esc(w?.bio)}</textarea>
     ${input("price", "Starting price in LRD (optional)", w?.price_from, "number", 'min="0"')}${input("wa", "WhatsApp number (shown to everyone)", w?.whatsapp, "tel")}
     <button class="go">Save profile</button></form>
     ${w ? '<label>Add a work photo (up to 8)<input id="photo" type="file" accept="image/*"></label><div id="mine"></div>' : ""}
-    <div class="card"><b>Support WorkNear</b><small>Orange Money: 076 086 32 84, Blessed F. Iboi. Donations don’t buy a badge or ranking.</small></div>${w ? `<div class="card"><b>Work location</b><small>Tap while you are at your workplace. Only an approximate point is saved.</small><button data-x="setloc">Save my work location</button><button data-x="clearloc">Remove location</button></div><button data-x="share" data-id="${me.id}">Share my profile</button>` : ""}<button id="logout">Log out</button>`;
+    <div class="card"><b>Support WorkNear</b><small>Orange Money: 076 086 32 84, Blessed F. Iboi. Donations don’t buy a badge or ranking.</small></div>${w ? `<div class="card"><b>Work location</b><small>Tap while you are at your workplace. Only an approximate point is saved.</small><button data-x="setloc">Save my work location</button><button data-x="clearloc">Remove location</button></div><button data-x="share" data-id="${me.id}">Share my profile</button>` : ""}<button data-f="open">Send feedback</button><button id="logout">Log out</button>`;
   el("acct").onsubmit = e => { e.preventDefault(); saveAccount(prof.avatar); };
   el("logout").onclick = () => db.auth.signOut();
   el("biz").onsubmit = async e => {
@@ -103,7 +103,7 @@ async function account() {
 }
 async function saveAccount(old) {
   try {
-    const row = { full_name: el("myname").value.trim() }, file = el("avatar").files[0];
+    const row = { full_name: el("myname").value.trim(), bio: el("mybio").value.trim() }, file = el("avatar").files[0];
     if (file) {
       const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
       const c = document.createElement("canvas");
