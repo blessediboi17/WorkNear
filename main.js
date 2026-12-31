@@ -19,10 +19,11 @@ async function startApp(user) {
   el("box").innerHTML = "<p>Loading…</p>";
   if ((await db.rpc("is_admin")).data) ICONS.Admin = "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z";
   db.rpc("touch").then();
-  await load(); render(); openShared(); askLater();
+  await load(); render(); openShared(); askLater(); startBell();
 }
 function leaveApp() {
   me = null;
+  stopBell();
   delete ICONS.Admin;
   document.body.classList.remove("app");
   el("nav").hidden = el("full").hidden = true;
@@ -49,6 +50,8 @@ function render() {
     el("find").oninput = el("county").oninput = () => { find = el("find").value.toLowerCase(); county = el("county").value; el("list").innerHTML = results(); };
   }
   if (tab === "Me") account();
+  if (tab === "Jobs") jobsTab();
+  if (tab === "Alerts") alertsTab();
   if (tab === "Bookings") bookings();
   if (tab === "Admin") admin();
   scrollTo(0, 0);
@@ -73,7 +76,7 @@ async function account() {
     ${input("price", "Starting price in LRD (optional)", w?.price_from, "number", 'min="0"')}${input("wa", "WhatsApp number (shown to everyone)", w?.whatsapp, "tel")}
     <button class="go">Save profile</button></form>
     ${w ? '<label>Add a work photo (up to 8)<input id="photo" type="file" accept="image/*"></label><div id="mine"></div>' : ""}
-    <div class="card"><b>Support WorkNear</b><small>Orange Money: 076 086 32 84, Blessed F. Iboi. Donations don’t buy a badge or ranking.</small></div>${w ? `<div class="card"><b>Work location</b><small>Tap while you are at your workplace. Only an approximate point is saved.</small><button data-x="setloc">Save my work location</button><button data-x="clearloc">Remove location</button></div><button data-x="share" data-id="${me.id}">Share my profile</button>` : ""}<button data-f="open">Send feedback</button><button id="logout">Log out</button>`;
+    <div class="card"><b>Support WorkNear</b><small>Orange Money: 076 086 32 84, Blessed F. Iboi. Donations don’t buy a badge or ranking.</small></div>${w ? `<div class="card"><b>Work location</b><small>Tap while you are at your workplace. Only an approximate point is saved.</small><button data-x="setloc">Save my work location</button><button data-x="clearloc">Remove location</button></div><button data-x="share" data-id="${me.id}">Share my profile</button>` : ""}<button data-f="open">Send feedback</button><button id="logout">Log out</button><button data-n="delete">Delete my account</button>`;
   el("acct").onsubmit = e => { e.preventDefault(); saveAccount(prof.avatar); };
   el("logout").onclick = () => db.auth.signOut();
   el("biz").onsubmit = async e => {
