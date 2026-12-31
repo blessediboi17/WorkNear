@@ -15,6 +15,7 @@ async function adminExtras() {
     for (const c of cards) { c.hidden = !q || !c.querySelector("b").textContent.toLowerCase().includes(q); if (!c.hidden) found++; }
     el("ahint").textContent = !q ? "Type a name to verify or suspend." : found ? "" : "No worker has that name. They may not have saved a business profile.";
   };
+  noticeForm();
   el("afind").value = adminFind;
   el("afind").oninput = filter;
   filter();
